@@ -87,7 +87,7 @@ class CitationProcessorService implements CitationProcessorServiceInterface {
       }
 
       $field_type = $this->getFieldType($node, $node_field);
-      if (isset($plugin_map[$field_type])) {
+      if ($field_type !== NULL && isset($plugin_map[$field_type])) {
         $plugin = $this->citationFieldFormatterManager->createInstance($plugin_map[$field_type]);
       }
       else {
