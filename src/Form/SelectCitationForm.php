@@ -4,6 +4,9 @@ namespace Drupal\citation_select\Form;
 
 use Drupal\citation_select\CitationStylerInterface;
 use Drupal\Component\Utility\Xss;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\RendererInterface;
@@ -49,13 +52,21 @@ class SelectCitationForm extends FormBase {
   protected $renderer;
 
   /**
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
-  public function __construct(CitationStylerInterface $styler, Token $token_service, $citation_processor, RendererInterface $renderer) {
+  public function __construct(CitationStylerInterface $styler, Token $token_service, $citation_processor, RendererInterface $renderer, EntityTypeManagerInterface $entity_type_manager) {
     $this->styler = $styler;
     $this->tokenService = $token_service;
     $this->citationProcessor = $citation_processor;
     $this->renderer = $renderer;
+    $this->entityTypeManager = $entity_type_manager;
   }
 
   /**
@@ -66,7 +77,8 @@ class SelectCitationForm extends FormBase {
           $container->get('citation_select.citation_styler'),
           $container->get('token'),
           $container->get('citation_select.citation_processor'),
-          $container->get('renderer')
+          $container->get('renderer'),
+          $container->get('entity_type.manager')
       );
   }
 
@@ -144,7 +156,15 @@ class SelectCitationForm extends FormBase {
       '#theme_wrappers' => [],
     ];
 
-    if (!empty($citation_style)) {
+    // The second part of the path names a node on node pages only: on other
+    // pages it is something else, or another entity's ID.
+    $node = is_numeric($nid) ? $this->entityTypeManager->getStorage('node')->load($nid) : NULL;
+    $access = $node ? $node->access('view', NULL, TRUE) : AccessResult::neutral();
+    CacheableMetadata::createFromRenderArray($form)
+      ->addCacheableDependency($access)
+      ->applyTo($form);
+
+    if (!empty($citation_style) && $access->isAllowed()) {
       $citation_styler->setStyleById($citation_style);
       $langcode = $citation_styler->getLanguageCode();
       $data = $this->citationProcessor->getCitationArray($nid, $langcode);
