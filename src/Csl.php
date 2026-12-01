@@ -28,7 +28,11 @@ class Csl {
    *   CSL content.
    */
   public function __construct($csl_content) {
-    $this->xml = simplexml_load_string($csl_content);
+    // Invalid XML is reported by validate(), not by PHP warnings.
+    $use_errors = libxml_use_internal_errors(TRUE);
+    $this->xml = simplexml_load_string((string) $csl_content);
+    libxml_clear_errors();
+    libxml_use_internal_errors($use_errors);
   }
 
   /**
