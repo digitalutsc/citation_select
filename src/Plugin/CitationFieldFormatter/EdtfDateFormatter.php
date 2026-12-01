@@ -57,10 +57,9 @@ class EdtfDateFormatter extends CitationFieldFormatterBase {
           $endDate->getMonth(),
           $endDate->getDay(),
         ];
-        // Filter out empty components before adding it into parts.
         $date_parts = [
-          array_filter($start_parts),
-          array_filter($end_parts),
+          $start_parts,
+          $end_parts,
         ];
       }
       elseif (method_exists($edtf_value, 'getDates')) {
@@ -79,10 +78,9 @@ class EdtfDateFormatter extends CitationFieldFormatterBase {
             $endDate->getMonth(),
             $endDate->getDay(),
           ];
-          // Filter out empty components before adding it into parts.
           $date_parts = [
-            array_filter($start_parts),
-            array_filter($end_parts),
+            $start_parts,
+            $end_parts,
           ];
         }
         else {
@@ -92,28 +90,34 @@ class EdtfDateFormatter extends CitationFieldFormatterBase {
       }
       elseif (method_exists($edtf_value, 'getStartMonth') && method_exists($edtf_value, 'getEndMonth')) {
         $date_parts = [
-          array_filter([
+          [
             $edtf_value->getYear(),
             $edtf_value->getStartMonth(),
-          ]),
-          array_filter([
+          ],
+          [
             $edtf_value->getYear(),
             $edtf_value->getEndMonth(),
-          ]),
+          ],
         ];
       }
       else {
         // Parser returned an ExtDate object.
         $date_parts = [
-          array_filter([
+          [
             $edtf_value->getYear(),
             $edtf_value->getMonth(),
             $edtf_value->getDay(),
-          ]),
+          ],
         ];
       }
+      // Each date runs from the year down to its first unknown part. A date
+      // without a year, or a range without a start, has no date parts.
+      $date_parts = array_map([$this, 'leadingParts'], $date_parts);
+      if (empty($date_parts[0])) {
+        $date_parts = [];
+      }
       return [
-        'date-parts' => [...$date_parts],
+        'date-parts' => array_values(array_filter($date_parts)),
       ];
     }
     catch (\RuntimeException $e) {
@@ -121,6 +125,26 @@ class EdtfDateFormatter extends CitationFieldFormatterBase {
         'date-parts' => [],
       ];
     }
+  }
+
+  /**
+   * Returns the leading known parts of a date.
+   *
+   * @param array $parts
+   *   Year, month and day; unknown ones are NULL or 0.
+   *
+   * @return array
+   *   The parts before the first unknown one.
+   */
+  protected function leadingParts(array $parts) {
+    $leading = [];
+    foreach ($parts as $part) {
+      if (empty($part)) {
+        break;
+      }
+      $leading[] = $part;
+    }
+    return $leading;
   }
 
 }
