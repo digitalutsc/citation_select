@@ -14,6 +14,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Provides a Citation Select form.
  */
 class SelectCitationForm extends FormBase {
+
+  /**
+   * The HTML tags citeproc-php puts in a citation.
+   */
+  const CITATION_TAGS = ['div', 'span', 'i', 'b', 'sup', 'sub'];
+
   /**
    * Citation styler service.
    *
@@ -142,8 +148,9 @@ class SelectCitationForm extends FormBase {
       $citation_styler->setStyleById($citation_style);
       $langcode = $citation_styler->getLanguageCode();
       $data = $this->citationProcessor->getCitationArray($nid, $langcode);
-      $this->sanitizeArray($data);
-      $citation = $citation_styler->render($data);
+      // The data is plain text. citeproc-php escapes most of it, but not
+      // names or numbers, so filter the markup it returns.
+      $citation = Xss::filter($citation_styler->render($data), static::CITATION_TAGS);
 
       $form['container-citation']['citation-info']['formatted-bibliography']['#children'] = $citation . "<br>Review all citations for accuracy.";
     }
@@ -184,25 +191,6 @@ class SelectCitationForm extends FormBase {
    */
   public function getBibliography(array $form, FormStateInterface $form_state) {
     return $form['container-citation']['citation-info']['formatted-bibliography'];
-  }
-
-  /**
-   * Recursively sanitizes all elements of array.
-   *
-   * @param array $data
-   *   Array to sanitize.
-   */
-  protected function sanitizeArray(array &$data) {
-    foreach ($data as $delta => $item) {
-      if (is_array($item)) {
-        $this->sanitizeArray($item);
-      }
-      else {
-        if (!is_null($item)) {
-          $data[$delta] = Xss::filter($item);
-        }
-      }
-    }
   }
 
   /**
