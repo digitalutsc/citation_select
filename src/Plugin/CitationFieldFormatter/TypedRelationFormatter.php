@@ -92,7 +92,7 @@ class TypedRelationFormatter extends CitationFieldFormatterBase implements Conta
             // islandora-specifific linked agents.
             if ($node_field == 'field_linked_agent') {
               $name_type = $entity->bundle();
-              $data[$rel_name][] = ($name_type == 'person') ? $this->convertName($value) : $value;
+              $data[$rel_name][] = ($name_type == 'person') ? $this->convertName($value) : ['literal' => $value];
             }
             else {
               $data[$rel_name][] = $this->convertName($value);
