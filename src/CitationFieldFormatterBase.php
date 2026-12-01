@@ -44,13 +44,17 @@ class CitationFieldFormatterBase extends PluginBase implements CitationFieldForm
    */
   protected function parseDate($string) {
     $date = date_parse($string);
+    // Date parts run from the year down to the first part that is unknown:
+    // date_parse() returns FALSE for those, which citeproc-php can't render.
+    $parts = [];
+    foreach (['year', 'month', 'day'] as $part) {
+      if (!is_int($date[$part])) {
+        break;
+      }
+      $parts[] = $date[$part];
+    }
     return [
-      'date-parts' => [[
-        $date['year'],
-        $date['month'],
-        $date['day'],
-      ],
-      ],
+      'date-parts' => $parts ? [$parts] : [],
     ];
   }
 
