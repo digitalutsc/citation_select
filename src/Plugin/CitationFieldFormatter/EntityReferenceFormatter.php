@@ -18,7 +18,9 @@ class EntityReferenceFormatter extends CitationFieldFormatterBase {
    * {@inheritdoc}
    */
   protected function getField($node, $field) {
-    return $node->get($field)->referencedEntities()[0]->label();
+    // Deleted entities are left out of referencedEntities().
+    $entities = $node->get($field)->referencedEntities();
+    return $entities ? reset($entities)->label() : NULL;
   }
 
   /**
@@ -27,7 +29,7 @@ class EntityReferenceFormatter extends CitationFieldFormatterBase {
   protected function getFieldValueList($node, $field) {
     $data = array_map(
       function ($n) {
-        return $n->getName();
+        return $n->label();
       }, $node->get($field)->referencedEntities()
     );
     return $data;
