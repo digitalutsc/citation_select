@@ -160,9 +160,16 @@ class SelectCitationForm extends FormBase {
     // pages it is something else, or another entity's ID.
     $node = is_numeric($nid) ? $this->entityTypeManager->getStorage('node')->load($nid) : NULL;
     $access = $node ? $node->access('view', NULL, TRUE) : AccessResult::neutral();
-    CacheableMetadata::createFromRenderArray($form)
-      ->addCacheableDependency($access)
-      ->applyTo($form);
+    // The form shows the enabled styles and, by default, a citation of the
+    // node built with the module settings.
+    $cacheability = CacheableMetadata::createFromRenderArray($form)
+      ->addCacheableDependency($config)
+      ->addCacheTags($this->entityTypeManager->getDefinition('citation_select_csl_style')->getListCacheTags())
+      ->addCacheableDependency($access);
+    if ($node) {
+      $cacheability->addCacheableDependency($node);
+    }
+    $cacheability->applyTo($form);
 
     if (!empty($citation_style) && $access->isAllowed()) {
       $citation_styler->setStyleById($citation_style);
