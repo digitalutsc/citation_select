@@ -15,7 +15,14 @@ class CitationConfigTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['citation_select', 'node', 'block', 'system', 'user'];
+  protected static $modules = [
+    'citation_select',
+    'citation_select_test',
+    'node',
+    'block',
+    'system',
+    'user',
+  ];
 
   /**
    * {@inheritdoc}
@@ -63,11 +70,15 @@ class CitationConfigTest extends BrowserTestBase {
     ]);
     $node->save();
 
-    // Dynamically get citation styles from config.
-    $styles = \Drupal::config('citation_select.settings')->get('styles') ?: [];
+    // Every installed style. There is no "styles" setting: styles are
+    // citation_select_csl_style config entities.
+    $styles = \Drupal::entityTypeManager()
+      ->getStorage('citation_select_csl_style')
+      ->loadMultiple();
+    $this->assertCount(5, $styles);
 
     // Loop over every style.
-    foreach ($styles as $key => $value) {
+    foreach (array_keys($styles) as $key) {
       // Set default style.
       $this->config('citation_select.settings')
         ->set('default_style', $key)
@@ -78,11 +89,12 @@ class CitationConfigTest extends BrowserTestBase {
       $this->assertEquals($key, $this->config('citation_select.settings')->get('default_style'));
       $this->drupalGet($node->toUrl()->toString());
 
-      // Check that the default style from config is selected in the node.
+      // Check that the default style from config is selected in the node,
+      // and that its citation of the node is shown.
       $this->assertSession()
         ->fieldValueEquals('edit-citation-style', $key);
       $this->assertSession()
-        ->pageTextContains($value);
+        ->elementTextContains('css', '#formatted-bibliography .csl-entry', 'Test Repository Item');
     }
   }
 

@@ -1,0 +1,6 @@
+name: 'Citation Select test'
+type: module
+description: 'Stand-ins for the controlled_access_terms field types that Citation Select formats.'
+package: Testing
+core_version_requirement: ^10 || ^11
+hidden: true

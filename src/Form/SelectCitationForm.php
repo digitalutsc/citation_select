@@ -4,6 +4,9 @@ namespace Drupal\citation_select\Form;
 
 use Drupal\citation_select\CitationStylerInterface;
 use Drupal\Component\Utility\Xss;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\RendererInterface;
@@ -14,6 +17,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Provides a Citation Select form.
  */
 class SelectCitationForm extends FormBase {
+
+  /**
+   * The HTML tags citeproc-php puts in a citation.
+   */
+  const CITATION_TAGS = ['div', 'span', 'i', 'b', 'sup', 'sub'];
+
   /**
    * Citation styler service.
    *
@@ -43,13 +52,21 @@ class SelectCitationForm extends FormBase {
   protected $renderer;
 
   /**
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
-  public function __construct(CitationStylerInterface $styler, Token $token_service, $citation_processor, RendererInterface $renderer) {
+  public function __construct(CitationStylerInterface $styler, Token $token_service, $citation_processor, RendererInterface $renderer, EntityTypeManagerInterface $entity_type_manager) {
     $this->styler = $styler;
     $this->tokenService = $token_service;
     $this->citationProcessor = $citation_processor;
     $this->renderer = $renderer;
+    $this->entityTypeManager = $entity_type_manager;
   }
 
   /**
@@ -60,7 +77,8 @@ class SelectCitationForm extends FormBase {
           $container->get('citation_select.citation_styler'),
           $container->get('token'),
           $container->get('citation_select.citation_processor'),
-          $container->get('renderer')
+          $container->get('renderer'),
+          $container->get('entity_type.manager')
       );
   }
 
@@ -138,12 +156,28 @@ class SelectCitationForm extends FormBase {
       '#theme_wrappers' => [],
     ];
 
-    if (!empty($citation_style)) {
+    // The second part of the path names a node on node pages only: on other
+    // pages it is something else, or another entity's ID.
+    $node = is_numeric($nid) ? $this->entityTypeManager->getStorage('node')->load($nid) : NULL;
+    $access = $node ? $node->access('view', NULL, TRUE) : AccessResult::neutral();
+    // The form shows the enabled styles and, by default, a citation of the
+    // node built with the module settings.
+    $cacheability = CacheableMetadata::createFromRenderArray($form)
+      ->addCacheableDependency($config)
+      ->addCacheTags($this->entityTypeManager->getDefinition('citation_select_csl_style')->getListCacheTags())
+      ->addCacheableDependency($access);
+    if ($node) {
+      $cacheability->addCacheableDependency($node);
+    }
+    $cacheability->applyTo($form);
+
+    if (!empty($citation_style) && $access->isAllowed()) {
       $citation_styler->setStyleById($citation_style);
       $langcode = $citation_styler->getLanguageCode();
       $data = $this->citationProcessor->getCitationArray($nid, $langcode);
-      $this->sanitizeArray($data);
-      $citation = $citation_styler->render($data);
+      // The data is plain text. citeproc-php escapes most of it, but not
+      // names or numbers, so filter the markup it returns.
+      $citation = Xss::filter($citation_styler->render($data), static::CITATION_TAGS);
 
       $form['container-citation']['citation-info']['formatted-bibliography']['#children'] = $citation . "<br>Review all citations for accuracy.";
     }
@@ -184,25 +218,6 @@ class SelectCitationForm extends FormBase {
    */
   public function getBibliography(array $form, FormStateInterface $form_state) {
     return $form['container-citation']['citation-info']['formatted-bibliography'];
-  }
-
-  /**
-   * Recursively sanitizes all elements of array.
-   *
-   * @param array $data
-   *   Array to sanitize.
-   */
-  protected function sanitizeArray(array &$data) {
-    foreach ($data as $delta => $item) {
-      if (is_array($item)) {
-        $this->sanitizeArray($item);
-      }
-      else {
-        if (!is_null($item)) {
-          $data[$delta] = Xss::filter($item);
-        }
-      }
-    }
   }
 
   /**

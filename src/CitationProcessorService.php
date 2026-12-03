@@ -87,7 +87,7 @@ class CitationProcessorService implements CitationProcessorServiceInterface {
       }
 
       $field_type = $this->getFieldType($node, $node_field);
-      if (isset($plugin_map[$field_type])) {
+      if ($field_type !== NULL && isset($plugin_map[$field_type])) {
         $plugin = $this->citationFieldFormatterManager->createInstance($plugin_map[$field_type]);
       }
       else {
@@ -246,7 +246,11 @@ class CitationProcessorService implements CitationProcessorServiceInterface {
 
     if ($type != NULL) {
       $type = strtolower($type);
-      // Try to do mapping from value.
+      // Try to do mapping from value. Its keys are saved as typed (the term
+      // name, such as "Paged Content").
+      if ($field_map != NULL) {
+        $field_map = array_change_key_case($field_map, CASE_LOWER);
+      }
       if ($field_map != NULL && array_key_exists($type, $field_map)) {
         return $field_map[$type];
       }

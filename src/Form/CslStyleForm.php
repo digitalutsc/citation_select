@@ -86,6 +86,10 @@ class CslStyleForm extends EntityForm {
     /** @var \Drupal\citation_select\Entity\CslStyleInterface $csl_style */
     $csl_style = $this->getEntity();
     $csl = new Csl($form_state->getValue('csl'));
+    if (!$csl->validate()) {
+      $form_state->setErrorByName('csl', $this->t('The CSL text is not valid XML.'));
+      return;
+    }
 
     if ($csl_style->isNew()) {
       $this->validateUnique($form, $form_state, $csl->getId());

@@ -81,6 +81,18 @@ class CitationStyler implements CitationStylerInterface {
     if (!$data instanceof \stdClass) {
       $data = json_decode(json_encode($data));
     }
+    // citeproc-php renders only names with a family part, and ignores
+    // literal names (organizations, names that can't be split): give those
+    // their literal as family part.
+    foreach (get_object_vars($data) as $value) {
+      if (is_array($value)) {
+        foreach ($value as $name) {
+          if ($name instanceof \stdClass && isset($name->literal) && !isset($name->family)) {
+            $name->family = $name->literal;
+          }
+        }
+      }
+    }
     return preg_replace('/(\\n|\r)( *)/', '', $cite_proc->render([$data]));
   }
 

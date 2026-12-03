@@ -44,13 +44,17 @@ class CitationFieldFormatterBase extends PluginBase implements CitationFieldForm
    */
   protected function parseDate($string) {
     $date = date_parse($string);
+    // Date parts run from the year down to the first part that is unknown:
+    // date_parse() returns FALSE for those, which citeproc-php can't render.
+    $parts = [];
+    foreach (['year', 'month', 'day'] as $part) {
+      if (!is_int($date[$part])) {
+        break;
+      }
+      $parts[] = $date[$part];
+    }
     return [
-      'date-parts' => [[
-        $date['year'],
-        $date['month'],
-        $date['day'],
-      ],
-      ],
+      'date-parts' => $parts ? [$parts] : [],
     ];
   }
 
@@ -66,7 +70,7 @@ class CitationFieldFormatterBase extends PluginBase implements CitationFieldForm
    *   Field value from node
    */
   protected function getField(Node $node, $field) {
-    return $node->get($field)->getValue()[0]['value'];
+    return $node->get($field)->getValue()[0][$this->getMainProperty($node, $field)];
   }
 
   /**
@@ -81,10 +85,26 @@ class CitationFieldFormatterBase extends PluginBase implements CitationFieldForm
    *   List of field values from node
    */
   protected function getFieldValueList(Node $node, $field) {
-    $data = array_map(function ($n) {
-        return $n['value'];
+    $property = $this->getMainProperty($node, $field);
+    $data = array_map(function ($n) use ($property) {
+        return $n[$property];
     }, $node->get($field)->getValue());
     return $data;
+  }
+
+  /**
+   * Gets the name of the property that holds a field's value.
+   *
+   * @param \Drupal\node\Entity\Node $node
+   *   Drupal node object.
+   * @param string $field
+   *   Field name from node.
+   *
+   * @return string
+   *   The main property, such as "value", or "uri" for a link field.
+   */
+  protected function getMainProperty(Node $node, $field) {
+    return $node->get($field)->getFieldDefinition()->getFieldStorageDefinition()->getMainPropertyName() ?? 'value';
   }
 
   /**
